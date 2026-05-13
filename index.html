@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>硬件研发项目管理表</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Hardware R&D Board</p>
+          <h1>硬件研发项目管理表</h1>
+        </div>
+        <div class="toolbar" aria-label="项目操作">
+          <button id="addRowBtn" type="button" title="新增子项">＋ 新增子项</button>
+          <button id="exportCsvBtn" type="button" title="导出 CSV">导出 CSV</button>
+          <button id="exportJsonBtn" type="button" title="导出 JSON">导出 JSON</button>
+          <label class="file-button" title="导入 JSON">
+            导入 JSON
+            <input id="importJsonInput" type="file" accept="application/json" />
+          </label>
+        </div>
+      </header>
+
+      <section class="summary-grid" aria-label="项目概览">
+        <article>
+          <span>子项总数</span>
+          <strong id="totalProjects">0</strong>
+        </article>
+        <article>
+          <span>标题数量</span>
+          <strong id="riskProjects">0</strong>
+        </article>
+        <article>
+          <span>进行中</span>
+          <strong id="pilotProjects">0</strong>
+        </article>
+        <article>
+          <span>逾期/风险</span>
+          <strong id="avgProgress">0</strong>
+        </article>
+      </section>
+
+      <section class="control-strip" aria-label="筛选项目">
+        <label>
+          <span>搜索</span>
+          <input id="searchInput" type="search" placeholder="标题、子项、负责人、产品经理、备注..." />
+        </label>
+        <label>
+          <span>标题</span>
+          <select id="titleFilter">
+            <option value="">全部标题</option>
+          </select>
+        </label>
+        <label>
+          <span>项目类型</span>
+          <select id="typeFilter">
+            <option value="">全部类型</option>
+          </select>
+        </label>
+        <label>
+          <span>状态</span>
+          <select id="statusFilter">
+            <option value="">全部状态</option>
+          </select>
+        </label>
+        <button id="resetBtn" type="button" title="恢复示例数据">恢复示例</button>
+      </section>
+
+      <section class="table-frame" aria-label="硬件研发项目表格">
+        <table>
+          <thead>
+            <tr id="tableHead"></tr>
+          </thead>
+          <tbody id="projectBody"></tbody>
+        </table>
+      </section>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>
