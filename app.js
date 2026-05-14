@@ -29,6 +29,22 @@ const searchInput = document.querySelector("#searchInput");
 const titleFilter = document.querySelector("#titleFilter");
 const typeFilter = document.querySelector("#typeFilter");
 const statusFilter = document.querySelector("#statusFilter");
+const pasteDialog = document.querySelector("#pasteDialog");
+const pasteTableInput = document.querySelector("#pasteTableInput");
+const pasteModeSelect = document.querySelector("#pasteModeSelect");
+
+const headerAliases = {
+  title: ["标题", "分组", "模块", "阶段", "类别", "大类"],
+  subItem: ["子项", "项目", "任务", "事项", "工作内容", "名称", "需求"],
+  projectType: ["项目类型", "类型", "研发类型", "任务类型"],
+  rendering: ["效果图", "图片", "渲染图", "外观图"],
+  owner: ["负责人", "责任人", "主责", "owner"],
+  productManager: ["产品经理", "产品", "PM", "pm"],
+  startDate: ["开始日期", "开始时间", "启动时间", "开始"],
+  dueDate: ["截止日期", "截止时间", "完成时间", "计划完成", "交付时间", "截止"],
+  status: ["状态", "进度", "当前状态"],
+  remark: ["备注", "说明", "风险", "问题", "备注说明"],
+};
 
 function defaultProjects() {
   return [
@@ -115,6 +131,8 @@ function migrateLegacyProject(item) {
 }
 
 function normalizeProject(item) {
+  ensureOption(projectTypes, item.projectType);
+  ensureOption(statuses, item.status);
   return {
     id: item.id || crypto.randomUUID(),
     title: item.title || "未分组标题",
@@ -128,6 +146,11 @@ function normalizeProject(item) {
     status: statuses.includes(item.status) ? item.status : statuses[0],
     remark: item.remark || "",
   };
+}
+
+function ensureOption(options, value) {
+  const cleanValue = String(value || "").trim();
+  if (cleanValue && !options.includes(cleanValue)) options.push(cleanValue);
 }
 
 function loadOwners(items) {
@@ -489,6 +512,123 @@ function todayString() {
   return new Date().toISOString().slice(0, 10);
 }
 
+function parseDelimited(text) {
+  const cleanText = text.replace(/^\uFEFF/, "").trim();
+  if (!cleanText) return [];
+
+  const delimiter = cleanText.includes("\t") ? "\t" : ",";
+  const rows = [];
+  let row = [];
+  let cell = "";
+  let quoted = false;
+
+  for (let index = 0; index < cleanText.length; index += 1) {
+    const char = cleanText[index];
+    const next = cleanText[index + 1];
+
+    if (char === '"') {
+      if (quoted && next === '"') {
+        cell += '"';
+        index += 1;
+      } else {
+        quoted = !quoted;
+      }
+      continue;
+    }
+
+    if (char === delimiter && !quoted) {
+      row.push(cell.trim());
+      cell = "";
+      continue;
+    }
+
+    if ((char === "\n" || char === "\r") && !quoted) {
+      if (char === "\r" && next === "\n") index += 1;
+      row.push(cell.trim());
+      if (row.some(Boolean)) rows.push(row);
+      row = [];
+      cell = "";
+      continue;
+    }
+
+    cell += char;
+  }
+
+  row.push(cell.trim());
+  if (row.some(Boolean)) rows.push(row);
+  return rows;
+}
+
+function aliasKey(label) {
+  const cleanLabel = String(label || "").trim().toLowerCase();
+  return Object.entries(headerAliases).find(([, aliases]) =>
+    aliases.some((alias) => alias.toLowerCase() === cleanLabel),
+  )?.[0];
+}
+
+function rowsToProjects(rows) {
+  if (!rows.length) return [];
+
+  const firstRowKeys = rows[0].map(aliasKey);
+  const hasHeader = firstRowKeys.filter(Boolean).length >= 2;
+  const fallbackKeys = columns
+    .filter((column) => !["action", "image"].includes(column.type))
+    .map((column) => column.key);
+  const keys = hasHeader ? firstRowKeys : fallbackKeys;
+  const dataRows = hasHeader ? rows.slice(1) : rows;
+
+  return dataRows
+    .filter((row) => row.some(Boolean))
+    .map((row) => {
+      const item = {};
+      row.forEach((value, index) => {
+        const key = keys[index];
+        if (!key) return;
+        item[key] = key.includes("Date") ? normalizeDateValue(value) : value;
+      });
+      return normalizeProject(item);
+    })
+    .filter((project) => project.title || project.subItem || project.owner || project.remark);
+}
+
+function normalizeDateValue(value) {
+  const cleanValue = String(value || "").trim();
+  if (!cleanValue) return "";
+  const match = cleanValue.match(/^(\d{4})[./-](\d{1,2})[./-](\d{1,2})/);
+  if (!match) return cleanValue;
+  const [, year, month, day] = match;
+  return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+}
+
+function projectSignature(project) {
+  return [project.title, project.subItem, project.owner, project.dueDate].join("|").toLowerCase();
+}
+
+function importTableText(text, mode = "append") {
+  const importedProjects = rowsToProjects(parseDelimited(text));
+  let changedCount = importedProjects.length;
+  if (!importedProjects.length) {
+    alert("没有识别到可导入的表格内容。");
+    return false;
+  }
+
+  if (mode === "replace") {
+    projects = importedProjects;
+  } else {
+    const existing = new Set(projects.map(projectSignature));
+    const newRows = importedProjects.filter((project) => !existing.has(projectSignature(project)));
+    changedCount = newRows.length;
+    projects = [...projects, ...newRows];
+  }
+
+  owners = loadOwners(projects);
+  saveOwners();
+  saveProjects();
+  renderBody();
+  alert(`已导入 ${changedCount} 条，当前表共 ${projects.length} 条。`);
+  return true;
+}
+
 function importJson(file) {
   const reader = new FileReader();
   reader.addEventListener("load", () => {
@@ -507,8 +647,22 @@ function importJson(file) {
   reader.readAsText(file);
 }
 
+function importTableFile(file) {
+  const reader = new FileReader();
+  reader.addEventListener("load", () => importTableText(reader.result, "append"));
+  reader.readAsText(file);
+}
+
 function bindEvents() {
   document.querySelector("#addRowBtn").addEventListener("click", () => addProject());
+  document.querySelector("#pasteTableBtn").addEventListener("click", () => {
+    pasteTableInput.value = "";
+    pasteModeSelect.value = "append";
+    pasteDialog.showModal();
+  });
+  document.querySelector("#confirmPasteBtn").addEventListener("click", () => {
+    if (importTableText(pasteTableInput.value, pasteModeSelect.value)) pasteDialog.close();
+  });
   document.querySelector("#exportCsvBtn").addEventListener("click", exportCsv);
   document.querySelector("#exportJsonBtn").addEventListener("click", exportJson);
   document.querySelector("#resetBtn").addEventListener("click", () => {
@@ -523,6 +677,11 @@ function bindEvents() {
   document.querySelector("#importJsonInput").addEventListener("change", (event) => {
     const [file] = event.target.files;
     if (file) importJson(file);
+    event.target.value = "";
+  });
+  document.querySelector("#importTableInput").addEventListener("change", (event) => {
+    const [file] = event.target.files;
+    if (file) importTableFile(file);
     event.target.value = "";
   });
 

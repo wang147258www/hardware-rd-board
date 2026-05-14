@@ -15,6 +15,11 @@
         </div>
         <div class="toolbar" aria-label="项目操作">
           <button id="addRowBtn" type="button" title="新增子项">＋ 新增子项</button>
+          <button id="pasteTableBtn" type="button" title="粘贴表格">粘贴表格</button>
+          <label class="file-button" title="导入 CSV 或 TSV 表格">
+            导入表格
+            <input id="importTableInput" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" />
+          </label>
           <button id="exportCsvBtn" type="button" title="导出 CSV">导出 CSV</button>
           <button id="exportJsonBtn" type="button" title="导出 JSON">导出 JSON</button>
           <label class="file-button" title="导入 JSON">
@@ -78,6 +83,29 @@
         </table>
       </section>
     </main>
+
+    <dialog id="pasteDialog" class="paste-dialog">
+      <form method="dialog" class="paste-panel">
+        <header>
+          <h2>粘贴表格</h2>
+          <button id="closePasteDialogBtn" type="submit" value="cancel" title="关闭">×</button>
+        </header>
+        <label class="paste-mode">
+          <span>导入方式</span>
+          <select id="pasteModeSelect">
+            <option value="append">追加到当前表</option>
+            <option value="replace">替换当前表</option>
+          </select>
+        </label>
+        <textarea
+          id="pasteTableInput"
+          placeholder="从钉钉表格复制后粘贴到这里，支持带表头的 CSV/TSV。"
+        ></textarea>
+        <footer>
+          <button id="confirmPasteBtn" type="button">导入</button>
+        </footer>
+      </form>
+    </dialog>
 
     <script src="app.js"></script>
   </body>
